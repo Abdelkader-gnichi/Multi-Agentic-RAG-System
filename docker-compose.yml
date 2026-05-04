@@ -1,0 +1,169 @@
+version: "3.9"
+
+networks:
+  rag_net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16
+
+volumes:
+  postgres_data:
+  es_data:
+  redis_data:
+  app_uploads:
+  app_kb_watch:
+
+services:
+
+  # ── PostgreSQL 16 + pgvector ───────────────────────────────
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: rag_postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rag_db}
+      POSTGRES_USER: ${POSTGRES_USER:-rag_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_postgres}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/docker/postgres/init.sql:/docker-entrypoint-initdb.d/00_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rag_user} -d ${POSTGRES_DB:-rag_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    networks:
+      - rag_net
+    restart: unless-stopped
+
+  # ── Elasticsearch 8 ───────────────────────────────────────
+  elasticsearch:
+    image: elasticsearch:8.13.4
+    container_name: rag_elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - xpack.security.http.ssl.enabled=false
+      - ES_JAVA_OPTS=-Xms512m -Xmx512m
+      - bootstrap.memory_lock=true
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+    ports:
+    - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+      - ./backend/docker/elasticsearch/technical_synonyms.txt:/usr/share/elasticsearch/config/analysis/technical_synonyms.txt:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s || exit 1"]
+      interval: 10s
+      timeout: 8s
+      retries: 10
+      start_period: 30s
+    networks:
+      - rag_net
+    restart: unless-stopped
+
+  # ── Redis 7 (redis-stack includes RedisSearch) ─────────────
+  redis:
+    image: redis/redis-stack:7.2.0-v9
+    container_name: rag_redis
+    volumes:
+      - redis_data:/data
+      - ./backend/docker/redis/redis.conf:/redis-stack.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - rag_net
+    restart: unless-stopped
+
+  # ── FastAPI Application ────────────────────────────────────
+  app:
+    build:
+      context: ./backend
+      dockerfile: docker/app/Dockerfile
+    image: rag-app:latest
+    container_name: rag_app
+    env_file: .env
+    environment:
+      - APP_ENV=${APP_ENV:-production}
+    volumes:
+      - app_uploads:/data/uploads
+      - app_kb_watch:/data/kb_watch
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - rag_net
+    restart: unless-stopped
+
+  # ── Celery Ingestion Worker ────────────────────────────────
+  worker:
+    image: rag-app:latest
+    container_name: rag_worker
+    command: celery -A app.ingestion.worker worker --loglevel=info --queues=ingestion --concurrency=2
+    env_file: .env
+    volumes:
+      - app_uploads:/data/uploads
+      - app_kb_watch:/data/kb_watch
+    depends_on:
+      postgres:
+        condition: service_healthy
+      elasticsearch:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - rag_net
+    restart: unless-stopped
+
+  # ── Celery Beat (periodic tasks) ──────────────────────────
+  celery_beat:
+    image: rag-app:latest
+    container_name: rag_celery_beat
+    command: celery -A app.ingestion.worker beat --loglevel=info
+    env_file: .env
+    depends_on:
+      - redis
+    networks:
+      - rag_net
+    restart: unless-stopped
+
+  # ── Vue.js Frontend ───────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: rag_frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - app
+    networks:
+      - rag_net
+    restart: unless-stopped
+
+  # ── Flower (Celery monitoring UI) ─────────────────────────
+  flower:
+    image: rag-app:latest
+    container_name: rag_flower
+    command: celery -A app.ingestion.worker flower --port=5555
+    env_file: .env
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+    networks:
+      - rag_net
+    restart: unless-stopped

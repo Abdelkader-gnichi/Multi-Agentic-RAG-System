@@ -1,0 +1,39 @@
+# Technical synonym file for the enterprise RAG system.
+# Format: term1, term2, term3  (all treated as equivalent)
+# This file can be updated and reloaded via ES _reload_search_analyzers API
+# without reindexing.
+
+# HR & Leave
+PTO, paid time off, annual leave, vacation days
+sick leave, sick day, medical leave
+FMLA, family medical leave
+WFH, work from home, remote work
+onboarding, orientation, induction
+
+# Safety & Compliance
+PPE, personal protective equipment, safety gear
+LOTO, lockout tagout, lockout/tagout, energy isolation
+JSA, job safety analysis, job hazard analysis, JHA
+SOP, standard operating procedure, work instruction
+MSDS, SDS, safety data sheet, material safety data sheet
+near miss, near-miss, close call, incident
+
+# Maintenance & Engineering
+PM, preventive maintenance, preventative maintenance
+CM, corrective maintenance, corrective action
+MTBF, mean time between failures
+MTTR, mean time to repair
+RCA, root cause analysis
+BOM, bill of materials
+PLC, programmable logic controller
+SCADA, supervisory control and data acquisition
+MRO, maintenance repair operations
+
+# General Business
+KPI, key performance indicator
+SLA, service level agreement
+POC, proof of concept, point of contact
+ETA, estimated time of arrival, expected time
+FYI, for your information
+EOD, end of day
+EOW, end of week

@@ -1,0 +1,35 @@
+version: "3.9"
+
+# Development overrides — use with:
+# docker compose -f docker-compose.yml -f docker-compose.dev.yml up
+
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  elasticsearch:
+    ports:
+      - "9200:9200"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  app:
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./backend/src:/app/src
+      - app_uploads:/data/uploads
+      - app_kb_watch:/data/kb_watch
+    environment:
+      - APP_ENV=development
+
+  worker:
+    command: celery -A app.ingestion.worker worker --loglevel=debug --queues=ingestion --concurrency=1
+    volumes:
+      - ./backend/src:/app/src
+      - app_uploads:/data/uploads
+      - app_kb_watch:/data/kb_watch
+    environment:
+      - APP_ENV=development

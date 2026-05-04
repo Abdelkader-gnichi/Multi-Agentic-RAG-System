@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Enterprise Agentic RAG — LangGraph Workflow</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --border: #30363d;
+      --accent: #58a6ff;
+      --accent2: #3fb950;
+      --accent3: #f78166;
+      --accent4: #d2a8ff;
+      --text: #c9d1d9;
+      --muted: #8b949e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 2rem;
+      line-height: 1.6;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    header h1 { font-size: 1.8rem; color: var(--accent); }
+    header p { color: var(--muted); margin-top: 0.4rem; font-size: 0.95rem; }
+    nav {
+      display: flex; flex-wrap: wrap; gap: 0.5rem;
+      margin-bottom: 2rem;
+    }
+    nav a {
+      padding: 0.35rem 0.9rem;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.85rem;
+      transition: all 0.2s;
+    }
+    nav a:hover { border-color: var(--accent); color: var(--accent); }
+    section {
+      margin-bottom: 3.5rem;
+      scroll-margin-top: 1rem;
+    }
+    section h2 {
+      font-size: 1.2rem;
+      color: var(--accent4);
+      margin-bottom: 0.5rem;
+      display: flex; align-items: center; gap: 0.6rem;
+    }
+    section h2 .badge {
+      font-size: 0.72rem;
+      padding: 0.15rem 0.55rem;
+      border-radius: 20px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+    .badge-supervisor { background: #1f3a5f; color: #58a6ff; }
+    .badge-subgraph   { background: #1a3326; color: #3fb950; }
+    .badge-rag        { background: #3a2040; color: #d2a8ff; }
+    .badge-action     { background: #3a2210; color: #ffa657; }
+    .badge-streaming  { background: #1f2d3a; color: #79c0ff; }
+    section p.desc {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 1.2rem;
+      max-width: 720px;
+    }
+    .diagram-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2rem 1.5rem;
+      overflow-x: auto;
+    }
+    .mermaid { display: flex; justify-content: center; min-width: 600px; }
+    footer {
+      border-top: 1px solid var(--border);
+      padding-top: 1rem;
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>Enterprise Multi-Agent Agentic RAG — LangGraph Workflow</h1>
+  <p>Visual map of all LangGraph graphs, subgraphs, and the RAG pipeline nodes.</p>
+</header>
+
+<nav>
+  <a href="#supervisor">1 · Supervisor Graph</a>
+  <a href="#subgraphs">2 · Specialist Subgraphs</a>
+  <a href="#rag">3 · RAG Pipeline</a>
+  <a href="#action">4 · Action Agent</a>
+  <a href="#streaming">5 · Streaming Path</a>
+  <a href="#overview">6 · Full System Overview</a>
+</nav>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<section id="supervisor">
+  <h2>1. Supervisor Graph <span class="badge badge-supervisor">Top Level</span></h2>
+  <p class="desc">
+    The root LangGraph compiled graph. Classifies user intent and routes to the appropriate
+    specialist agent node. Each agent returns through the response formatter before the graph ends.
+  </p>
+  <div class="diagram-box">
+    <div class="mermaid">
+flowchart TD
+    START(["▶ START"]) --> IC["🧠 intent_classifier\nDomain + urgency + action_type"]
+
+    IC -->|"domain = hr"| HR["👥 hr_agent\nHR Subgraph"]
+    IC -->|"domain = safety"| SA["⚠️ safety_agent\nSafety Subgraph"]
+    IC -->|"domain = maintenance"| MA["🔧 maintenance_agent\nMaintenance Subgraph"]
+    IC -->|"domain = onboarding"| OA["🎓 onboarding_agent\nOnboarding Subgraph"]
+    IC -->|"domain = action"| AC["⚡ action_agent\nLLM Tool Calling"]
+    IC -->|"domain = general"| GA["📚 general_agent\nDirect RAG Pipeline"]
+    IC -->|"terminal_error = true"| EH["🚨 error_handler"]
+
+    HR  --> RF["📝 response_formatter"]
+    SA  --> RF
+    MA  --> RF
+    OA  --> RF
+    AC  --> RF
+    GA  --> RF
+
+    RF  --> END(["⏹ END"])
+    EH  --> END
+
+    classDef startend fill:#1f3a5f,stroke:#58a6ff,color:#c9d1d9
+    classDef classifier fill:#2d2042,stroke:#d2a8ff,color:#d2a8ff
+    classDef agent fill:#1a3326,stroke:#3fb950,color:#3fb950
+    classDef action fill:#3a2210,stroke:#ffa657,color:#ffa657
+    classDef util fill:#21262d,stroke:#8b949e,color:#c9d1d9
+
+    class START,END startend
+    class IC classifier
+    class HR,SA,MA,OA,GA agent
+    class AC action
+    class RF,EH util
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<section id="subgraphs">
+  <h2>2. Specialist Subgraphs <span class="badge badge-subgraph">Domain Logic</span></h2>
+  <p class="desc">
+    Each specialist agent (HR, Safety, Maintenance, Onboarding) runs an independently compiled
+    LangGraph subgraph with domain-specific pre- and post-processing around the shared RAG pipeline.
+  </p>
+  <div class="diagram-box">
+    <div class="mermaid">
+flowchart LR
+    SS(["▶ START"]) --> PP
+
+    subgraph subgraph_topology["All 4 Specialist Subgraphs share this topology"]
+        PP["🔀 pre_process\nDomain-specific augmentation"]
+        RP["🔄 rag_pipeline\nShared RAG Pipeline\n(see diagram 3)"]
+        PO["🎨 post_process\nDomain-specific formatting"]
+        PP --> RP --> PO
+    end
+
+    PO --> SE(["⏹ END"])
+
+    subgraph hr_detail["HR pre/post"]
+        HR1["Detect leave/booking intent\n→ set action_required"]
+        HR2["Add booking tip\nif answer mentions booking"]
+    end
+
+    subgraph safety_detail["Safety pre/post"]
+        S1["Detect is_urgent\n→ prepend ⚠ SAFETY CRITICAL header\n→ switch to safety LLM model"]
+        S2["Append emergency\ncontact numbers"]
+    end
+
+    subgraph maint_detail["Maintenance pre/post"]
+        M1["Extract machine IDs + error codes\nvia regex → machine_context"]
+        M2["Detect failure keywords\n→ set action_required\n→ suggest report action"]
+    end
+
+    subgraph onboard_detail["Onboarding pre/post"]
+        O1["Inject user department\ninto query text"]
+        O2["Append next-steps\nchecklist if onboarding query"]
+    end
+
+    style subgraph_topology fill:#161b22,stroke:#3fb950
+    style hr_detail fill:#161b22,stroke:#30363d
+    style safety_detail fill:#161b22,stroke:#30363d
+    style maint_detail fill:#161b22,stroke:#30363d
+    style onboard_detail fill:#161b22,stroke:#30363d
+
+    classDef startend fill:#1f3a5f,stroke:#58a6ff,color:#c9d1d9
+    classDef node fill:#1a3326,stroke:#3fb950,color:#3fb950
+    class SS,SE startend
+    class PP,RP,PO node
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<section id="rag">
+  <h2>3. RAG Pipeline <span class="badge badge-rag">Core Pipeline</span></h2>
+  <p class="desc">
+    The shared pipeline called by every specialist subgraph (and directly by general_agent).
+    Includes semantic cache, multi-topic decomposition, hybrid retrieval, RRF fusion, cross-encoder
+    reranking, context optimisation, generation, and multi-criteria self-reflection.
+  </p>
+  <div class="diagram-box">
+    <div class="mermaid">
+flowchart TD
+    RS(["▶ START"]) --> CL
+
+    CL["🔍 cache_lookup\nRedis semantic KNN search\n(cosine similarity ≥ 0.92)"]
+    CL -->|"cache HIT"| CE(["⏹ END  ✓ Cache Hit"])
+    CL -->|"cache MISS"| QD
+
+    QD["✂️ maybe_decompose\nLLM detects multi-topic query\n(AND / multiple intents)"]
+    QD -->|"decomposed: true\n(2–3 sub-queries run in parallel)"| DP["⚡ parallel sub-pipelines\n(skip_decomposition=True)"]
+    DP --> DM["🔀 merge answers\n(section headers per sub-query)"]
+    DM --> BC1["📎 build_citations"] --> CW1["💾 cache_write"] --> DE(["⏹ END  ✓ Decomposed"])
+
+    QD -->|"single topic"| EQ
+
+    subgraph reflect_loop["Reflection Loop  (max 2 retries)"]
+        EQ["✏️ enhance_query\n• LLM query rewrite\n• Multi-query generation (×3)\n• HyDE document generation"]
+        HR["🔎 hybrid_retrieve\n• Dense  pgvector HNSW\n• Sparse  Elasticsearch BM25\n• HyDE dense  (best-effort)\n• Multi-query dense  (best-effort)\n• Adaptive dept-filter widening\n• Fallback  pgvector-only → full-text"]
+        FR["⚖️ fuse_and_rank\n• Reciprocal Rank Fusion (RRF k=60)\n• Score normalisation\n• Deduplication\n• Maximal Marginal Relevance (MMR λ=0.7)"]
+        RR["🎯 rerank\n• Cross-encoder  ms-marco-MiniLM-L-12\n• Fallback  LLM index ranking"]
+        SC["✂️ select_context\n• Dynamic-k  (score drop-off)\n• Adjacent chunk stitching\n• Token-budget compression\n(LLM if over 4096 tokens)"]
+        GA["💬 generate_answer\n• Domain-specific system prompt\n• Numbered [N] inline citations\n• Last 6 conversation turns"]
+        RF["🪞 reflect\n• Multi-criteria scoring\n  correctness / relevance /\n  safety (3× weight for safety domain) /\n  citation_quality\n• Safety violation → forced retry"]
+
+        EQ --> HR --> FR --> RR --> SC --> GA --> RF
+    end
+
+    RF -->|"score ≥ 0.75\nor max retries reached"| BC2
+    RF -->|"score < 0.75\n& retries left"| EQ
+
+    BC2["📎 build_citations\nRegex [N] extraction\nSpan-level text evidence"]
+    CW2["💾 cache_write\nStore answer embedding + text"]
+    END2(["⏹ END"])
+
+    BC2 --> CW2 --> END2
+
+    classDef startend fill:#1f3a5f,stroke:#58a6ff,color:#c9d1d9
+    classDef cache fill:#21262d,stroke:#58a6ff,color:#58a6ff
+    classDef decomp fill:#2d2042,stroke:#d2a8ff,color:#d2a8ff
+    classDef pipeline fill:#1a3326,stroke:#3fb950,color:#3fb950
+    classDef decision fill:#3a2210,stroke:#ffa657,color:#ffa657
+
+    class RS,CE,DE,END2 startend
+    class CL,BC1,CW1,BC2,CW2 cache
+    class QD,DP,DM decomp
+    class EQ,HR,FR,RR,SC,GA,RF pipeline
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<section id="action">
+  <h2>4. Action Agent <span class="badge badge-action">Tool Calling</span></h2>
+  <p class="desc">
+    When intent = <code>action</code>, the action_agent uses LiteLLM tool calling to extract
+    parameters from the user's message, selects the right LangChain <code>@tool</code>, validates
+    inputs, executes the action, and writes an audit log entry.
+  </p>
+  <div class="diagram-box">
+    <div class="mermaid">
+flowchart TD
+    AA(["▶ action_agent"]) --> LLM
+
+    LLM["🤖 LiteLLM Tool Calling\nModel extracts action + parameters\nfrom raw_query\n(OpenAI tools format)"]
+
+    LLM -->|"tool = send_email_tool"| VE["✅ validate_email_action\nCheck body for\nexternal email domains"]
+    LLM -->|"tool = book_leave_tool"| VL["✅ validate_leave_action\nCheck date range\n(max 90 days, no inversion)"]
+    LLM -->|"tool = schedule_meeting_tool"| VM["✅ validate_meeting_action\nCheck with_role\n(hr/supervisor/manager)"]
+    LLM -->|"tool = report_machine_failure_tool"| VF["✅ validate_maintenance_action\nCheck severity\n(low/medium/high/critical)"]
+    LLM -->|"no tool call"| NR["↩ return — could not\ndetermine action"]
+
+    VE --> SE["📧 smtp_executor\naiosmtplib SMTP send"]
+    VL --> BE["📅 booking_executor\nHTTP → mock HR API"]
+    VM --> CE["🗓️ calendar_executor\nHTTP → mock Calendar API"]
+    VF --> ME["🔧 maintenance_executor\nHTTP → mock Maintenance API"]
+
+    SE & BE & CE & ME --> AL["📋 audit_logger\nWrite to action_logs table\n(own AsyncSession)\nfields: action_type, status,\nlatency_ms, ip_address"]
+
+    AL --> RES(["⏹ ActionResult\n{success, message, reference_id}"])
+
+    classDef startend fill:#3a2210,stroke:#ffa657,color:#ffa657
+    classDef llm fill:#2d2042,stroke:#d2a8ff,color:#d2a8ff
+    classDef validate fill:#1f3a20,stroke:#3fb950,color:#3fb950
+    classDef execute fill:#1a3040,stroke:#58a6ff,color:#58a6ff
+    classDef audit fill:#21262d,stroke:#8b949e,color:#c9d1d9
+
+    class AA,RES startend
+    class LLM llm
+    class VE,VL,VM,VF validate
+    class SE,BE,CE,ME execute
+    class AL,NR audit
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<section id="streaming">
+  <h2>5. Streaming Path (SSE) <span class="badge badge-streaming">stream_agent</span></h2>
+  <p class="desc">
+    When <code>stream=true</code>, the chat endpoint uses <code>stream_agent()</code> instead of the
+    compiled graph. It runs the same pipeline stages sequentially and yields progress events + tokens
+    as a Server-Sent Events stream.
+  </p>
+  <div class="diagram-box">
+    <div class="mermaid">
+flowchart TD
+    SA(["▶ stream_agent()"]) --> ICL["🧠 intent_classifier\n(lightweight, same LLM call)"]
+    ICL --> CL2["🔍 cache_lookup"]
+    CL2 -->|"HIT"| YIELD_META0["📤 yield metadata event\n{cache_hit: true, citations: []}"]
+    YIELD_META0 --> YIELD_CACHED["📤 yield cached answer\nas token stream"]
+    YIELD_CACHED --> PERSIST0["💾 append_turn Redis"] --> END_CACHE(["⏹ done"])
+
+    CL2 -->|"MISS"| YIELD_S1["📤 yield SSE event\n{event: status, stage: retrieving}"]
+    YIELD_S1 --> LOOP_START
+
+    subgraph reflection_loop2["Reflection Loop"]
+        LOOP_START["✏️ enhance_query"]
+        LOOP_START --> HR2["🔎 hybrid_retrieve"]
+        HR2 --> FR2["⚖️ fuse_and_rank"]
+        FR2 --> RR2["🎯 rerank"]
+        RR2 --> SC2["✂️ select_context"]
+        SC2 --> YIELD_S2["📤 yield SSE event\n{event: status, stage: generating}\n(first iteration only)"]
+        YIELD_S2 --> SG["🌊 stream_generate\nAsync token generator"]
+        SG -->|"each token"| YIELD_TOKEN["📤 yield SSE token\n{event: token, content: '...'}"]
+        YIELD_TOKEN --> SG
+        SG -->|"done"| RF2["🪞 reflect"]
+        RF2 -->|"retry"| LOOP_START
+    end
+
+    RF2 -->|"score ok"| BC3["📎 build_citations"]
+    BC3 --> CW3["💾 cache_write"]
+    CW3 --> YIELD_META["📤 yield SSE event\n{event: metadata,\n citations: [...],\n cache_hit: false}"]
+    YIELD_META --> PERSIST["💾 append_turn Redis (user + assistant)"]
+    PERSIST --> END2(["⏹ yield {event: done}"])
+
+    classDef startend fill:#1f2d3a,stroke:#79c0ff,color:#79c0ff
+    classDef yield fill:#2d2042,stroke:#d2a8ff,color:#d2a8ff
+    classDef pipeline fill:#1a3326,stroke:#3fb950,color:#3fb950
+    classDef persist fill:#21262d,stroke:#8b949e,color:#c9d1d9
+
+    class SA,END_CACHE,END2 startend
+    class YIELD_META0,YIELD_CACHED,YIELD_S1,YIELD_S2,YIELD_TOKEN,YIELD_META yield
+    class LOOP_START,HR2,FR2,RR2,SC2,SG,RF2,BC3,CW3 pipeline
+    class PERSIST0,PERSIST,CL2,ICL persist
+    </div>
+  </div>
+</section>
+
+<!-- ─────────────────────────────────────────────────────────────────── -->
+<section id="overview">
+  <h2>6. Full System Overview <span class="badge badge-supervisor">Architecture</span></h2>
+  <p class="desc">
+    How the API layer, LangGraph graphs, RAG pipeline, and external services connect end-to-end.
+  </p>
+  <div class="diagram-box">
+    <div class="mermaid">
+flowchart TB
+    CLIENT["🖥️ Client\n(Browser / Mobile)"]
+
+    subgraph api["FastAPI — src/app/api"]
+        MW["🔒 Middleware Stack\nRequestIDMiddleware\nRateLimitMiddleware\n(Redis sliding window)"]
+        CE2["📡 POST /api/v1/chat\n(blocking or SSE streaming)"]
+        AE["⚡ POST /api/v1/actions/*\n(email, book-off, meetings)"]
+        KBE["📚 POST /api/v1/kb/ingest\n(file upload → Celery)"]
+        HE["💚 GET /api/v1/health"]
+        HIST["📜 GET /api/v1/chat/conversations"]
+    end
+
+    subgraph agents["LangGraph Agents — src/app/agents"]
+        SG2["Supervisor Graph\nintent_classifier → route"]
+        HS["HR Subgraph"]
+        SS2["Safety Subgraph"]
+        MS["Maintenance Subgraph"]
+        OS["Onboarding Subgraph"]
+        AG["Action Agent\nLLM tool calling"]
+    end
+
+    subgraph rag_pipe["Shared RAG Pipeline — src/app/rag"]
+        QDec["Query Decomposer"]
+        QEnh["Query Enhancer\nRewrite + Multi-query + HyDE"]
+        HybRet["Hybrid Retriever"]
+        FuseRank["Fuse + Rerank"]
+        CtxOpt["Context Optimizer"]
+        GenAns["Generator"]
+        Reflect["Self-Reflector\n(multi-criteria)"]
+        CitBld["Citation Builder"]
+    end
+
+    subgraph infra["Infrastructure"]
+        PG["🐘 PostgreSQL + pgvector\nDocuments, Chunks,\nUsers, ConversationTurns,\nActionLogs"]
+        ES["🔍 Elasticsearch\nBM25 full-text index"]
+        RD["⚡ Redis\nSemantic cache\nSession store\nRate limit counters\nCelery broker"]
+        LLM2["☁️ OpenRouter\nLiteLLM gateway\nGPT-4o / Claude / fallback"]
+        SMTP["📧 SMTP Server"]
+        MOCK["🎭 Mock APIs\nHR / Calendar /\nMaintenance"]
+        CELERY["⚙️ Celery Workers\nDocument ingestion\nChunking + embedding"]
+    end
+
+    CLIENT --> MW
+    MW --> CE2 & AE & KBE & HE & HIST
+    CE2 --> SG2
+    SG2 --> HS & SS2 & MS & OS --> QDec
+    SG2 --> AG
+    QDec --> QEnh --> HybRet --> FuseRank --> CtxOpt --> GenAns --> Reflect --> CitBld
+    HybRet --> PG & ES
+    GenAns & QEnh & Reflect --> LLM2
+    CitBld --> RD
+    CE2 & HIST --> PG
+    AE --> SMTP & MOCK & PG
+    KBE --> CELERY --> PG & ES
+    MW --> RD
+
+    style api fill:#161b22,stroke:#58a6ff
+    style agents fill:#161b22,stroke:#3fb950
+    style rag_pipe fill:#161b22,stroke:#d2a8ff
+    style infra fill:#161b22,stroke:#8b949e
+    </div>
+  </div>
+</section>
+
+<footer>
+  Enterprise Agentic RAG — LangGraph + FastAPI + pgvector + Elasticsearch + Redis
+</footer>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'dark',
+    themeVariables: {
+      primaryColor: '#1a3326',
+      primaryTextColor: '#c9d1d9',
+      primaryBorderColor: '#3fb950',
+      lineColor: '#8b949e',
+      secondaryColor: '#21262d',
+      tertiaryColor: '#161b22',
+      background: '#0d1117',
+      mainBkg: '#161b22',
+      nodeBorder: '#30363d',
+      clusterBkg: '#0d1117',
+      titleColor: '#58a6ff',
+      edgeLabelBackground: '#161b22',
+    },
+    flowchart: {
+      htmlLabels: true,
+      curve: 'basis',
+      padding: 20,
+    },
+    securityLevel: 'loose',
+  });
+</script>
+
+</body>
+</html>
